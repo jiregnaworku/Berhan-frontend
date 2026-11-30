@@ -12,6 +12,7 @@ import {
   updateDirectoryBranch,
 } from './branchStore.js'
 import { fetchAmbassadors } from '../service-desk-manager/ambassadorStore.js'
+import BulkBranchEntry from '../service-desk-manager/bulkbranchentry.jsx'
 
 const emptyBranch = {
   branchName: '', branchCode: '', branchType: '', branchLocation: '', ambassadorName: '', ambassadorPhone: '',
@@ -292,6 +293,25 @@ export function BranchEntryContent({ onBack, onSaved, username, roleId = 'ambass
     }
   }
 
+  // Bulk entry: adds many entries to the branch list from a JSON / Excel file (service desk manager only)
+  async function handleBulkImport(rows) {
+    const created = []
+    const failed = []
+    for (const row of rows) {
+      try {
+        created.push(await createDirectoryBranch({ code: row.code, name: row.name, type: 'Branch' }))
+      } catch (saveError) {
+        const message = Object.values(saveError.errors || {}).flat()[0] || saveError.message
+        failed.push({ code: row.code, message })
+      }
+    }
+    if (created.length) {
+      setDirectory((current) => [...current, ...created].sort(byName))
+      notify(`${created.length} branch${created.length === 1 ? '' : 'es'} added to the branch list.`, 'success')
+    }
+    return { added: created.length, failed }
+  }
+
   return (
     <div className="mx-auto max-w-4xl">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
@@ -304,6 +324,11 @@ export function BranchEntryContent({ onBack, onSaved, username, roleId = 'ambass
               <>
                 <button type="button" onClick={openManageList} className="rounded-lg border border-[#dce4ee] px-4 py-2 text-sm font-semibold text-[#52657d] hover:border-[#1d5b9e] hover:text-[#1d5b9e]">Manage list</button>
                 <button type="button" onClick={startNewListEntry} className="rounded-lg border border-[#102d54] px-4 py-2 text-sm font-bold text-[#102d54] hover:bg-[#102d54] hover:text-white">New branch to list</button>
+                <BulkBranchEntry
+                  existingBranches={directory}
+                  onImport={handleBulkImport}
+                  className="rounded-lg border border-[#dce4ee] px-4 py-2 text-sm font-semibold text-[#52657d] hover:border-[#1d5b9e] hover:text-[#1d5b9e]"
+                />
               </>
             )}
             <button type="button" onClick={startNewBranch} className="rounded-lg bg-[#102d54] px-4 py-2 text-sm font-bold text-white hover:bg-[#1d5b9e]">Add new</button>
