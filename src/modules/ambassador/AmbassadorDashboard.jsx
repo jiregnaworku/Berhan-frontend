@@ -9,6 +9,7 @@ import {
   SettingsIcon,
   ShieldIcon,
   UsersIcon,
+  PreventiveIcon,
 } from '../../shared/components/DashboardLayout.jsx'
 import BranchDirectory from '../../shared/components/BranchDirectory.jsx'
 import { BranchEntryContent } from './branchentry.jsx'
@@ -18,6 +19,7 @@ import { OthersComputerContent } from './Otherscomputer.jsx'
 import { MtoStatusContent } from '../../shared/components/MtoStatus.jsx'
 import SettingsContent from '../../shared/components/SettingsContent.jsx'
 import ItRelatedInfoContent from '../../shared/components/ItRelatedInfoContent.jsx'
+import PreventiveSchedule from './PreventiveSchedule.jsx'
 
 function getInitialView() {
   const p = window.location.pathname
@@ -26,6 +28,7 @@ function getInitialView() {
   if (p.endsWith('/computer-workbook')) return 'computer-workbook'
   if (p.endsWith('/other-computers')) return 'other-computers'
   if (p.endsWith('/mto-status')) return 'mto-status'
+  if (p.endsWith('/preventive-schedule')) return 'preventive-schedule'
   if (p.endsWith('/branches') || p.endsWith('/add-branch')) return 'add-branch'
   return 'branches'
 }
@@ -110,6 +113,14 @@ function AmbassadorDashboard({ username }) {
         IT Related Info
       </SidebarButton>
       <SidebarButton
+        active={activeView === 'preventive-schedule'}
+        isLoading={isSwitching && activeView === 'preventive-schedule'}
+        onClick={() => showView('preventive-schedule')}
+        icon={<PreventiveIcon />}
+      >
+        Preventive Schedule
+      </SidebarButton>
+      <SidebarButton
         active={activeView === 'settings'}
         isLoading={isSwitching && activeView === 'settings'}
         onClick={() => showView('settings')}
@@ -140,6 +151,8 @@ function AmbassadorDashboard({ username }) {
         <SettingsContent username={username} />
       ) : activeView === 'it-related-info' ? (
         <ItRelatedInfoContent />
+      ) : activeView === 'preventive-schedule' ? (
+        <PreventiveSchedule />
       ) : (
         <>
           {error && <p className="mb-5 rounded-lg border border-[#f2c5c2] bg-[#fff7f6] p-3 text-sm text-[#c2413b]" role="alert">{error}</p>}

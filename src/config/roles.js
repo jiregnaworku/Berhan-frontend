@@ -9,6 +9,7 @@ export const roles = {
     computerRoute: '/dashboard/ambassador/computer-workbook',
     otherComputersRoute: '/dashboard/ambassador/other-computers',
     mtoRoute: '/dashboard/ambassador/mto-status',
+    preventiveScheduleRoute: '/dashboard/ambassador/preventive-schedule',
     settingsRoute: '/dashboard/ambassador/settings',
     greeting: 'Your customer service overview',
     stats: [
@@ -72,6 +73,7 @@ export function getRoleByRoute(pathname) {
       || role.computerRoute === pathname
       || role.otherComputersRoute === pathname
       || role.mtoRoute === pathname
+      || role.preventiveScheduleRoute === pathname
       || role.settingsRoute === pathname,
   )
 }

@@ -82,7 +82,7 @@ function LoginPage() {
 
         <section className="flex flex-col justify-center p-11 max-[480px]:px-6 max-[480px]:py-9">
           <div className="mb-9 flex min-h-[4.5rem] items-center justify-center">
-            <img src="/images/berhan.png" alt="Berhan Bank" className="block max-h-[4.5rem] max-w-[13rem] object-contain" />
+            <img src={`${import.meta.env.BASE_URL}images/berhan.png`} alt="Berhan Bank" className="block max-h-[4.5rem] max-w-[13rem] object-contain" />
           </div>
 
           <form className="flex flex-col" onSubmit={handleSubmit} onInvalid={handleInvalid}>

@@ -1,29 +1,29 @@
-# Berhan Bank Role Dashboard
+# Berhan Service Desk frontend
 
-The frontend is organized by role so each role can grow independently:
+This React application provides the Ambassador, Service Desk Manager, and Branch Manager workspaces. Authentication and application data are served by the Laravel API; there are no mock login accounts.
 
-- `src/modules/ambassador/` - Ambassador dashboard
-- `src/modules/service-desk-manager/` - Service Desk Manager dashboard
-- `src/modules/branch-manager/` - Branch Manager dashboard
-- `src/shared/` - reusable dashboard UI
-- `src/features/auth/` - mock session handling
-- `src/config/roles.js` - role definitions and dashboard data
+## Local development
 
-## Mock login
+Start Laravel from `berhan-ambassadors-backend`:
 
-Run the app with `npm run dev`, then use one of these hardcoded mock accounts:
+```powershell
+php artisan serve --host 127.0.0.1 --port 8000
+```
 
-| Role | Username | Password |
-| --- | --- | --- |
-| Ambassador | `ambassador` | `ambassador123` |
-| Service Desk Manager | `service.manager` | `service123` |
-| Branch Manager | `branch.manager` | `branch123` |
+Then run the frontend from this directory:
 
-The authenticated role is stored in `sessionStorage` and only its dashboard route is accessible:
+```powershell
+npm ci
+npm run dev
+```
 
-- `/dashboard/ambassador`
-- `/dashboard/service-desk-manager`
-- `/dashboard/branch-manager`
+The Vite development server proxies `/api` requests to the local Laravel server. Create the initial manager account with `php artisan app:bootstrap-admin` after configuring the database and running migrations.
 
-The mock session can be replaced by a backend authentication service through
-the helpers in `src/features/auth/auth.js`.
+## Production build
+
+```powershell
+npm ci
+npm run build
+```
+
+The production build is written to `berhan-ambassadors-backend\public\app` and served by the Laravel application on the same internal IIS site. Frontend assets, including the bank logo, are bundled or served locally; the application does not load external fonts or images.

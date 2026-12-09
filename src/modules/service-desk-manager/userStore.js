@@ -21,6 +21,11 @@ export async function fetchUsers() {
   return users
 }
 
+export async function fetchUserSummary() {
+  const { summary } = await request('/users/summary')
+  return summary
+}
+
 export async function createUser(user) {
   const { user: savedUser } = await request('/users', {
     method: 'POST',

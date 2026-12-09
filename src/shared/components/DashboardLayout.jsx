@@ -130,12 +130,13 @@ function SectionIcon() {
   return <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current stroke-2"><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="7" cy="6" r="1" /><circle cx="7" cy="12" r="1" /><circle cx="7" cy="18" r="1" /></svg>
 }
 
-export function SidebarButton({ active = false, onClick, icon, children, isLoading = false }) {
+export function SidebarButton({ active = false, onClick, icon, children, isLoading = false, ariaExpanded }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={isLoading}
+      aria-expanded={ariaExpanded}
       className={`group flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition-all duration-150 ${
         active
           ? 'bg-[#F9A804] text-[#00246B] shadow-md font-bold'
@@ -222,7 +223,7 @@ export function DashboardLayout({ roleId, username, navAction, dashboardActive, 
         <aside className="hidden w-64 shrink-0 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col bg-[#003498] shadow-2xl">
           <div className="flex h-[5.1rem] items-center border-b border-white/10 px-5">
 <a href={role.route} className="flex items-center bg-white px-3 py-1.5 rounded-xl shadow-sm transition hover:brightness-95">
-  <img src="/images/berhan.png" alt="Berhan Bank" className="h-9 w-auto object-contain" />
+  <img src={`${import.meta.env.BASE_URL}images/berhan.png`} alt="Berhan Bank" className="h-9 w-auto object-contain" />
 </a>
           </div>
           <nav className="flex flex-1 flex-col gap-1.5 px-3 py-4 overflow-y-auto" aria-label="Main navigation">
@@ -245,7 +246,7 @@ export function DashboardLayout({ roleId, username, navAction, dashboardActive, 
           <header className="border-b border-[#003498] bg-[#F9A804]">
             <div className="mx-auto flex min-h-[5.1rem] max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-10">
               <a href={role.route} className="flex items-center lg:hidden bg-white/20 p-1.5 rounded-lg">
-                <img src="/images/berhan.png" alt="Berhan Bank" className="h-9 w-auto object-contain" />
+                <img src={`${import.meta.env.BASE_URL}images/berhan.png`} alt="Berhan Bank" className="h-9 w-auto object-contain" />
               </a>
               <div className="hidden items-center gap-3 text-sm font-bold text-[#172b4d] lg:flex">
                 <SectionIcon />

@@ -16,26 +16,25 @@ import { BranchEntryContent } from '../ambassador/branchentry.jsx'
 import { ComputerWorkbookContent } from '../ambassador/computerWorkbook.jsx'
 import { fetchBranches } from '../ambassador/branchStore.js'
 import { CreateUser } from './createuser.jsx'
-import { fetchUsers } from './userStore.js'
+import { fetchUserSummary } from './userStore.js'
 import SettingsContent from '../../shared/components/SettingsContent.jsx'
 import ItRelatedInfoContent from '../../shared/components/ItRelatedInfoContent.jsx'
 import { MtoStatusContent } from '../../shared/components/MtoStatus.jsx'
 import { NetworkReportContent } from './NetworkReport.jsx'
 import PreventiveOperation from './priventive.jsx'
-import ItAwareness from './Itawareness.jsx'
 
 function ServiceDeskManagerDashboard({ username }) {
   const [activeView, setActiveView] = useState(window.location.pathname.endsWith('/settings') ? 'settings' : 'overview')
   const [branches, setBranches] = useState([])
-  const [users, setUsers] = useState([])
+  const [userSummary, setUserSummary] = useState({ totalUsers: 0, ambassadors: 0, managers: 0 })
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    Promise.all([fetchBranches(), fetchUsers()])
-      .then(([loadedBranches, loadedUsers]) => {
+    Promise.all([fetchBranches(), fetchUserSummary()])
+      .then(([loadedBranches, loadedSummary]) => {
         setBranches(loadedBranches)
-        setUsers(loadedUsers)
+        setUserSummary(loadedSummary)
       })
       .catch((loadError) => setError(loadError.message))
       .finally(() => setIsLoading(false))
@@ -90,14 +89,7 @@ function ServiceDeskManagerDashboard({ username }) {
         onClick={() => setActiveView('preventive-operations')}
         icon={<PreventiveIcon />}
       >
-        Preventive Operations
-      </SidebarButton>
-      <SidebarButton
-        active={activeView === 'it-awareness'}
-        onClick={() => setActiveView('it-awareness')}
-        icon={<DocumentIcon />}
-      >
-        IT Awareness
+        Preventive
       </SidebarButton>
       <SidebarButton
         active={activeView === 'settings'}
@@ -110,9 +102,11 @@ function ServiceDeskManagerDashboard({ username }) {
   )
 
   function handleCreated(user) {
-    setUsers((current) => current.some((item) => item.id === user.id)
-      ? current.map((item) => item.id === user.id ? user : item)
-      : [user, ...current])
+    setUserSummary((current) => ({
+      totalUsers: current.totalUsers + 1,
+      ambassadors: current.ambassadors + (user.role === 'ambassador' ? 1 : 0),
+      managers: current.managers + (user.role === 'ambassador' ? 0 : 1),
+    }))
   }
 
   return (
@@ -131,8 +125,6 @@ function ServiceDeskManagerDashboard({ username }) {
         <ItRelatedInfoContent canManage />
       ) : activeView === 'preventive-operations' ? (
         <PreventiveOperation />
-      ) : activeView === 'it-awareness' ? (
-        <ItAwareness />
       ) : (
         <main>
           <div className="mb-8">
@@ -144,9 +136,9 @@ function ServiceDeskManagerDashboard({ username }) {
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
             {[
               ['Total branches', branches.length],
-              ['Total users', users.length],
-              ['Ambassadors', users.filter((user) => user.role === 'ambassador').length],
-              ['Managers', users.filter((user) => user.role !== 'ambassador').length],
+              ['Total users', userSummary.totalUsers],
+              ['Ambassadors', userSummary.ambassadors],
+              ['Managers', userSummary.managers],
             ].map(([label, value]) => (
               <section key={label} className="rounded-lg border border-[#e0e7ec] bg-white p-5 shadow-[0_3px_10px_rgba(16,45,84,0.08)]">
                 <p className="text-sm font-medium text-[#718096]">{label}</p>
