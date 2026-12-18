@@ -16,6 +16,7 @@ const fieldMap = {
   displayTvIp: 'display_tv_ip',
   kasperskyServerIp: 'kaspersky_server_ip',
   workingComputers: 'working_computers',
+  atmMachines: 'atm_machines',
   createdBy: 'created_by',
 }
 
@@ -36,6 +37,9 @@ function fromApiBranch(branch) {
     ...Object.fromEntries(
       Object.entries(fieldMap).map(([frontendName, apiName]) => [frontendName, branch[apiName] ?? '']),
     ),
+    activeComputers: branch.active_computers_count ?? 0,
+    assignmentAccepted: branch.assignment_accepted ?? true,
+    assignmentAcceptedAt: branch.assignment_accepted_at || '',
     managerCanEdit: Boolean(branch.manager_can_edit),
   }
 }
@@ -124,13 +128,23 @@ function clearBranchCache() {
   branchCacheExpiresAt = 0
 }
 
-export async function createBranch(branch) {
-  const { branch: savedBranch } = await request('/branches', {
+export async function assignBranches({ branchCodes, ambassadorUsername, backupUsername }) {
+  const { branches } = await request('/branches/assign', {
     method: 'POST',
-    body: JSON.stringify(toApiBranch(branch)),
+    body: JSON.stringify({
+      branch_codes: branchCodes,
+      ambassador_username: ambassadorUsername,
+      backup_username: backupUsername || null,
+    }),
   })
   clearBranchCache()
-  return fromApiBranch(savedBranch)
+  return branches.map(fromApiBranch)
+}
+
+export async function acceptBranchAssignment(id) {
+  const { branch } = await request(`/branches/${id}/accept-assignment`, { method: 'PATCH' })
+  clearBranchCache()
+  return fromApiBranch(branch)
 }
 
 export async function updateBranch(id, branch) {

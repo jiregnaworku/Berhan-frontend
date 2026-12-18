@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { DashboardLayout } from '../../shared/components/DashboardLayout.jsx'
 import { useDashboardToast } from '../../shared/components/dashboardToast.js'
 import {
-  createBranch,
+  acceptBranchAssignment,
+  assignBranches,
   createDirectoryBranch,
   deleteBranch,
   deleteDirectoryBranch,
@@ -19,7 +20,7 @@ const emptyBranch = {
   ambassadorUsername: '',
   backupUsername: '', backupName: '', backupPhone: '', managerName: '', managerPhone: '',
   assistantName: '', assistantMobile: '',
-  displayTvIp: '', kasperskyServerIp: '', workingComputers: '',
+  displayTvIp: '', kasperskyServerIp: '', workingComputers: '', atmMachines: '',
 }
 
 const emptyListEntry = { code: '', name: '', type: 'Branch' }
@@ -73,6 +74,14 @@ export function BranchEntryContent({ onBack, onSaved, username, roleId = 'ambass
   const [ambassadors, setAmbassadors] = useState([])
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const [isAssignmentFormOpen, setIsAssignmentFormOpen] = useState(false)
+  const [selectedBranchCodes, setSelectedBranchCodes] = useState([])
+  const [assignmentSearch, setAssignmentSearch] = useState('')
+  const [assignmentAmbassador, setAssignmentAmbassador] = useState('')
+  const [assignmentBackup, setAssignmentBackup] = useState('')
+  const [assignmentError, setAssignmentError] = useState('')
+  const [isSavingAssignment, setIsSavingAssignment] = useState(false)
+  const [acceptingBranchId, setAcceptingBranchId] = useState(null)
 
   // "New branch to list" / "Edit list entry" (service desk manager only)
   const [isListFormOpen, setIsListFormOpen] = useState(false)
@@ -86,14 +95,15 @@ export function BranchEntryContent({ onBack, onSaved, username, roleId = 'ambass
   const [listSearch, setListSearch] = useState('')
   const [manageError, setManageError] = useState('')
 
-  const ambassador = ambassadors.find((item) => item.username === username)
-  const ambassadorName = ambassador?.name || ''
-
   const usedCodes = new Set(branches.map((branch) => branch.branchCode))
   const searchText = listSearch.trim().toLowerCase()
   const visibleDirectory = directory.filter((item) => !searchText
     || item.name.toLowerCase().includes(searchText)
     || item.code.toLowerCase().includes(searchText))
+  const assignmentSearchText = assignmentSearch.trim().toLowerCase()
+  const visibleAssignmentDirectory = directory.filter((item) => !assignmentSearchText
+    || item.name.toLowerCase().includes(assignmentSearchText)
+    || item.code.toLowerCase().includes(assignmentSearchText))
 
   const editedBranch = editingListCode ? branches.find((branch) => branch.branchCode === editingListCode) : null
 
@@ -105,10 +115,8 @@ export function BranchEntryContent({ onBack, onSaved, username, roleId = 'ambass
     ]).then(([loadedBranches, loadedAmbassadors, loadedDirectory]) => {
       setAmbassadors(loadedAmbassadors)
       setDirectory(loadedDirectory)
-      const ambassador = loadedAmbassadors.find((item) => item.username === username)
-      const ambassadorName = ambassador?.name || ''
       setBranches(roleId === 'ambassador'
-        ? loadedBranches.filter((branch) => branch.createdBy === username || branch.ambassadorName === ambassadorName)
+        ? loadedBranches.filter((branch) => branch.createdBy === username)
         : loadedBranches)
     }).catch(() => {
       const message = 'Unable to load branch information.'
@@ -123,55 +131,19 @@ export function BranchEntryContent({ onBack, onSaved, username, roleId = 'ambass
     setForm((current) => ({ ...current, [name]: value }))
   }
 
-  // Picking a branch fills the name, code and type from the master list.
-  function handleDirectoryChange(event) {
-    const entry = directory.find((item) => item.code === event.target.value)
-    setForm((current) => ({
-      ...current,
-      branchCode: entry?.code || '',
-      branchName: entry?.name || '',
-      branchType: entry?.type || '',
-    }))
-  }
-
-  // Service desk manager picks the ambassador of the branch.
-  function handleAmbassadorChange(event) {
-    const ambassador = ambassadors.find((item) => item.username === event.target.value)
-    setForm((current) => ({
-      ...current,
-      ambassadorUsername: ambassador?.username || '',
-      ambassadorName: ambassador?.name || '',
-      ambassadorPhone: ambassador?.phone || '',
-    }))
-  }
-
-  function handleBackupChange(event) {
-    const backup = ambassadors.find((item) => item.username === event.target.value)
-    setForm((current) => ({
-      ...current,
-      backupUsername: backup?.username || '',
-      backupName: backup?.name || '',
-      backupPhone: backup?.phone || '',
-    }))
-  }
-
   async function handleSubmit(event) {
     event.preventDefault()
     setError('')
     setIsSaving(true)
     try {
-      const savedBranch = editingId
-        ? await updateBranch(editingId, form)
-        : await createBranch(form)
-      const updated = editingId
-        ? branches.map((branch) => branch.id === editingId ? savedBranch : branch)
-        : [...branches, savedBranch]
+      const savedBranch = await updateBranch(editingId, form)
+      const updated = branches.map((branch) => branch.id === editingId ? savedBranch : branch)
       setBranches(updated)
       onSaved?.(updated)
       setForm(emptyBranch)
       setEditingId(null)
       setIsFormOpen(false)
-      notify(editingId ? 'Branch updated successfully.' : 'Branch added successfully.', 'success')
+      notify('Branch updated successfully.', 'success')
     } catch (saveError) {
       const message = Object.values(saveError.errors || {}).flat()[0] || saveError.message
       setError(message)
@@ -183,7 +155,7 @@ export function BranchEntryContent({ onBack, onSaved, username, roleId = 'ambass
 
   function editBranch(branch) {
     setError('')
-    setForm({ ...branch, ambassadorUsername: '' })
+    setForm({ ...branch })
     setEditingId(branch.id)
     setIsFormOpen(true)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -207,16 +179,76 @@ export function BranchEntryContent({ onBack, onSaved, username, roleId = 'ambass
     }
   }
 
-  function startNewBranch() {
-    setError('')
-    setForm(emptyBranch)
-    setEditingId(null)
-    setIsFormOpen(true)
-  }
-
   function cancelEdit() {
     setForm(emptyBranch)
     setEditingId(null)
+  }
+
+  function openAssignmentForm() {
+    setSelectedBranchCodes([])
+    setAssignmentSearch('')
+    setAssignmentAmbassador('')
+    setAssignmentBackup('')
+    setAssignmentError('')
+    setIsAssignmentFormOpen(true)
+  }
+
+  function closeAssignmentForm() {
+    setIsAssignmentFormOpen(false)
+    setSelectedBranchCodes([])
+    setAssignmentError('')
+  }
+
+  function toggleAssignmentBranch(code) {
+    setSelectedBranchCodes((current) => current.includes(code)
+      ? current.filter((item) => item !== code)
+      : [...current, code])
+  }
+
+  async function handleAssignmentSubmit(event) {
+    event.preventDefault()
+    setAssignmentError('')
+    setIsSavingAssignment(true)
+    try {
+      const assignedBranches = await assignBranches({
+        branchCodes: selectedBranchCodes,
+        ambassadorUsername: assignmentAmbassador,
+        backupUsername: assignmentBackup,
+      })
+      const updated = [
+        ...branches.filter((branch) => !assignedBranches.some((assigned) => assigned.id === branch.id)),
+        ...assignedBranches,
+      ]
+      setBranches(updated)
+      onSaved?.(updated)
+      notify(
+        `${assignedBranches.length} branch${assignedBranches.length === 1 ? '' : 'es'} assigned. The ambassador must accept before editing.`,
+        'success',
+      )
+      closeAssignmentForm()
+    } catch (saveError) {
+      const message = Object.values(saveError.errors || {}).flat()[0] || saveError.message
+      setAssignmentError(message)
+    } finally {
+      setIsSavingAssignment(false)
+    }
+  }
+
+  async function handleAcceptAssignment(branch) {
+    setAcceptingBranchId(branch.id)
+    setError('')
+    try {
+      const acceptedBranch = await acceptBranchAssignment(branch.id)
+      const updated = branches.map((item) => item.id === branch.id ? acceptedBranch : item)
+      setBranches(updated)
+      onSaved?.(updated)
+      notify('Branch assignment accepted. You can now edit its branch information.', 'success')
+    } catch (acceptError) {
+      setError(acceptError.message)
+      notify(acceptError.message)
+    } finally {
+      setAcceptingBranchId(null)
+    }
   }
 
   function startNewListEntry() {
@@ -260,11 +292,11 @@ export function BranchEntryContent({ onBack, onSaved, username, roleId = 'ambass
           setBranches(updated)
           onSaved?.(updated)
         }
-        notify(`"${entry.name}" was updated.`, 'success')
+        notify(`"${entry.name}" was updated. Branch manager username: ${entry.code}.`, 'success')
       } else {
         const created = await createDirectoryBranch(listEntry)
         setDirectory((current) => [...current, created].sort(byName))
-        notify(`"${created.name}" was added to the branch list.`, 'success')
+        notify(`"${created.name}" was added. Branch manager username: ${created.code}; default password: BrB@Branch.`, 'success')
       }
       closeListForm()
     } catch (saveError) {
@@ -307,7 +339,7 @@ export function BranchEntryContent({ onBack, onSaved, username, roleId = 'ambass
     }
     if (created.length) {
       setDirectory((current) => [...current, ...created].sort(byName))
-      notify(`${created.length} branch${created.length === 1 ? '' : 'es'} added to the branch list.`, 'success')
+      notify(`${created.length} branch${created.length === 1 ? '' : 'es'} added with manager accounts. Use each branch code as the username; default password: BrB@Branch.`, 'success')
     }
     return { added: created.length, failed }
   }
@@ -329,9 +361,9 @@ export function BranchEntryContent({ onBack, onSaved, username, roleId = 'ambass
                   onImport={handleBulkImport}
                   className="rounded-lg border border-[#dce4ee] px-4 py-2 text-sm font-semibold text-[#52657d] hover:border-[#1d5b9e] hover:text-[#1d5b9e]"
                 />
+                <button type="button" onClick={openAssignmentForm} className="rounded-lg bg-[#102d54] px-4 py-2 text-sm font-bold text-white hover:bg-[#1d5b9e]">Assign branches</button>
               </>
             )}
-            <button type="button" onClick={startNewBranch} className="rounded-lg bg-[#102d54] px-4 py-2 text-sm font-bold text-white hover:bg-[#1d5b9e]">Add new</button>
             <button type="button" onClick={onBack} className="rounded-lg border border-[#dce4ee] px-4 py-2 text-sm font-semibold text-[#52657d] hover:border-[#1d5b9e] hover:text-[#1d5b9e]">Back to branches</button>
           </div>
         </div>
@@ -387,6 +419,97 @@ export function BranchEntryContent({ onBack, onSaved, username, roleId = 'ambass
           </div>
         )}
 
+        {isAssignmentFormOpen && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#102d54]/40 p-4">
+            <form onSubmit={handleAssignmentSubmit} className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-[#e5ebf2] bg-white p-5 shadow-[0_8px_24px_rgba(16,45,84,0.12)] sm:p-6">
+              <div className="mb-5 flex items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-lg font-bold text-[#102d54]">Assign branches to an ambassador</h2>
+                  <p className="mt-1 text-xs text-[#718096]">Choose one or more branches. Reassigned branches will need to be accepted again.</p>
+                </div>
+                <button type="button" onClick={closeAssignmentForm} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xl font-semibold leading-none text-[#718096] hover:bg-[#eef4f8] hover:text-[#102d54]" aria-label="Close assignment form">×</button>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <SelectField
+                  label="Ambassador"
+                  name="ambassador"
+                  value={assignmentAmbassador}
+                  onChange={(event) => {
+                    const selected = event.target.value
+                    setAssignmentAmbassador(selected)
+                    if (selected === assignmentBackup) setAssignmentBackup('')
+                  }}
+                  required
+                >
+                  <option value="">Select an ambassador</option>
+                  {ambassadors.map((item) => (
+                    <option key={item.id} value={item.username}>{item.name} ({item.username})</option>
+                  ))}
+                </SelectField>
+                <SelectField
+                  label="Backup ambassador (optional)"
+                  name="backup"
+                  value={assignmentBackup}
+                  onChange={(event) => setAssignmentBackup(event.target.value)}
+                >
+                  <option value="">No backup ambassador</option>
+                  {ambassadors.filter((item) => item.username !== assignmentAmbassador).map((item) => (
+                    <option key={item.id} value={item.username}>{item.name} ({item.username})</option>
+                  ))}
+                </SelectField>
+              </div>
+
+              <div className="mt-4">
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-bold text-[#52657d]">Find branches</span>
+                  <input
+                    type="search"
+                    value={assignmentSearch}
+                    onChange={(event) => setAssignmentSearch(event.target.value)}
+                    placeholder="Search by branch name or code"
+                    className="min-h-10 w-full rounded-lg border border-[#dce4ee] bg-[#fbfcfe] px-3 py-2 text-sm text-[#1f2937] outline-none focus:border-[#1d5b9e] focus:ring-[3px] focus:ring-[#1d5b9e]/[0.14]"
+                  />
+                </label>
+              </div>
+
+              <div className="mt-3 max-h-72 overflow-y-auto rounded-lg border border-[#e5ebf2]">
+                {visibleAssignmentDirectory.length === 0 ? (
+                  <p className="p-4 text-sm text-[#718096]">No branches match your search.</p>
+                ) : visibleAssignmentDirectory.map((item) => {
+                  const currentBranch = branches.find((branch) => branch.branchCode === item.code)
+                  return (
+                    <label key={item.code} className="flex cursor-pointer items-start gap-3 border-b border-[#edf1f5] px-4 py-3 last:border-0 hover:bg-[#f8fafc]">
+                      <input
+                        type="checkbox"
+                        checked={selectedBranchCodes.includes(item.code)}
+                        onChange={() => toggleAssignmentBranch(item.code)}
+                        className="mt-1 h-4 w-4 accent-[#1d5b9e]"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold text-[#102d54]">{item.name}</span>
+                        <span className="block text-xs text-[#718096]">
+                          {item.code} · {currentBranch ? `Currently assigned to ${currentBranch.ambassadorName || currentBranch.createdBy}` : 'Available'}
+                        </span>
+                      </span>
+                    </label>
+                  )
+                })}
+              </div>
+              <p className="mt-2 text-xs text-[#718096]">{selectedBranchCodes.length} branch{selectedBranchCodes.length === 1 ? '' : 'es'} selected</p>
+
+              {assignmentError && <p className="mt-3 rounded-lg border border-[#f2c5c2] bg-[#fff7f6] p-3 text-sm text-[#c2413b]" role="alert">{assignmentError}</p>}
+
+              <div className="mt-5 flex gap-3">
+                <button type="submit" disabled={isSavingAssignment || !selectedBranchCodes.length || !assignmentAmbassador} className="rounded-lg bg-[#102d54] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#1d5b9e] disabled:cursor-not-allowed disabled:opacity-70">
+                  {isSavingAssignment ? 'Assigning...' : `Assign ${selectedBranchCodes.length || ''} branch${selectedBranchCodes.length === 1 ? '' : 'es'}`}
+                </button>
+                <button type="button" onClick={closeAssignmentForm} className="rounded-lg border border-[#dce4ee] px-5 py-2.5 text-sm font-semibold text-[#52657d] hover:border-[#1d5b9e]">Cancel</button>
+              </div>
+            </form>
+          </div>
+        )}
+
         {isListFormOpen && (
           <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#102d54]/40 p-4">
             <form onSubmit={handleListEntrySubmit} className="w-full max-w-md rounded-2xl border border-[#e5ebf2] bg-white p-5 shadow-[0_8px_24px_rgba(16,45,84,0.12)] sm:p-6">
@@ -396,7 +519,7 @@ export function BranchEntryContent({ onBack, onSaved, username, roleId = 'ambass
                   <p className="mt-1 text-xs text-[#718096]">
                     {editingListCode
                       ? 'Change the name, code or type of this branch.'
-                      : 'Adds a completely new branch to the dropdown that ambassadors and service desk managers choose from.'}
+                      : 'Adds a branch to the list that the service desk manager can assign to an ambassador.'}
                   </p>
                 </div>
                 <button type="button" onClick={closeListForm} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xl font-semibold leading-none text-[#718096] hover:bg-[#eef4f8] hover:text-[#102d54]" aria-label="Close branch list form">×</button>
@@ -433,66 +556,18 @@ export function BranchEntryContent({ onBack, onSaved, username, roleId = 'ambass
             <form onSubmit={handleSubmit} className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#e5ebf2] bg-white p-5 shadow-[0_8px_24px_rgba(16,45,84,0.12)] sm:p-6">
           <div className="mb-5 flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-lg font-bold text-[#102d54]">{editingId ? 'Edit branch' : 'Add branch'}</h2>
-              <p className="mt-1 text-xs text-[#718096]">Enter contact, network, and equipment information.</p>
+              <h2 className="text-lg font-bold text-[#102d54]">Edit branch information</h2>
+              <p className="mt-1 text-xs text-[#718096]">Update the information permitted for this branch.</p>
             </div>
             <button type="button" onClick={() => setIsFormOpen(false)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xl font-semibold leading-none text-[#718096] hover:bg-[#eef4f8] hover:text-[#102d54]" aria-label="Close branch form">×</button>
           </div>
 
           <div className="grid gap-4 border-b border-[#edf1f5] pb-5 sm:grid-cols-2">
-            {!editingId && (
-              <div className="sm:col-span-2">
-                <SelectField label="Select branch" name="branchCode" value={form.branchCode} onChange={handleDirectoryChange} required>
-                  <option value="">Select a branch...</option>
-                  {directory.map((item) => (
-                    <option key={item.code} value={item.code}>{item.name} ({item.code})</option>
-                  ))}
-                </SelectField>
-              </div>
-            )}
             <Field label="Branch name" name="branchName" value={form.branchName} onChange={() => {}} readOnly placeholder="Filled automatically" />
             <Field label="Branch code" name="branchCode" value={form.branchCode} onChange={() => {}} readOnly placeholder="Filled automatically" />
             <Field label="Branch type" name="branchType" value={form.branchType} onChange={() => {}} readOnly placeholder="Filled automatically" />
-            <Field label="Branch location / address" name="branchLocation" value={form.branchLocation} onChange={handleChange} />
-          </div>
-
-          <div className="mt-5 grid gap-4 border-b border-[#edf1f5] pb-5 sm:grid-cols-2">
-            <h3 className="text-sm font-bold text-[#102d54] sm:col-span-2">Ambassador and backup</h3>
-            {roleId === 'ambassador' ? (
-              <>
-                <p className="rounded-lg bg-[#f4f8fa] p-3 text-xs text-[#52657d] sm:col-span-2">Ambassador details are taken from your signed-in account.</p>
-                <SelectField label="Backup ambassador" name="backupUsername" value={form.backupUsername} onChange={handleBackupChange}>
-                  <option value="">Select backup ambassador</option>
-                  {ambassadors.filter((ambassador) => ambassador.username !== username).map((ambassador) => (
-                    <option key={ambassador.id} value={ambassador.username}>{ambassador.name} ({ambassador.username})</option>
-                  ))}
-                </SelectField>
-              </>
-            ) : (
-              <>
-                {editingId && (
-                  <p className="rounded-lg bg-[#f4f8fa] p-3 text-xs text-[#52657d] sm:col-span-2">Choosing a different ambassador moves this branch to that ambassador. The previous ambassador will no longer see or manage it.</p>
-                )}
-                <SelectField
-                  label="Ambassador name"
-                  name="ambassadorUsername"
-                  value={form.ambassadorUsername || ambassadors.find((ambassador) => ambassador.name === form.ambassadorName)?.username || ''}
-                  onChange={handleAmbassadorChange}
-                >
-                  <option value="">Select ambassador</option>
-                  {ambassadors.map((ambassador) => (
-                    <option key={ambassador.id} value={ambassador.username}>{ambassador.name}</option>
-                  ))}
-                </SelectField>
-                <Field label="Ambassador mobile" name="ambassadorPhone" value={form.ambassadorPhone} onChange={() => {}} required={false} readOnly />
-                <SelectField label="Backup name" name="backupUsername" value={form.backupUsername} onChange={handleBackupChange}>
-                  <option value="">Select backup ambassador</option>
-                  {ambassadors.map((ambassador) => (
-                    <option key={ambassador.id} value={ambassador.username}>{ambassador.name}</option>
-                  ))}
-                </SelectField>
-                <Field label="Backup mobile" name="backupPhone" value={form.backupPhone} onChange={() => {}} required={false} readOnly />
-              </>
+            {roleId === 'service-desk-manager' && (
+              <Field label="Branch location / address" name="branchLocation" value={form.branchLocation} onChange={handleChange} />
             )}
           </div>
 
@@ -506,15 +581,18 @@ export function BranchEntryContent({ onBack, onSaved, username, roleId = 'ambass
 
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <h3 className="text-sm font-bold text-[#102d54] sm:col-span-2">Equipment and network</h3>
-            <Field label="Display TV IP address" name="displayTvIp" value={form.displayTvIp} onChange={handleChange} placeholder="192.168..." />
-            <Field label="Kaspersky server IP address" name="kasperskyServerIp" value={form.kasperskyServerIp} onChange={handleChange} placeholder="192.168..." />
-            <Field label="Working computers" name="workingComputers" value={form.workingComputers} onChange={handleChange} type="number" required />
+            {roleId === 'service-desk-manager' && (
+              <Field label="Display TV IP address" name="displayTvIp" value={form.displayTvIp} onChange={handleChange} placeholder="192.168..." />
+            )}
+            <Field label="Kaspersky Net Agent IP address" name="kasperskyServerIp" value={form.kasperskyServerIp} onChange={handleChange} placeholder="192.168..." />
+            <Field label="All computers" name="workingComputers" value={form.workingComputers} onChange={handleChange} type="number" required />
+            <Field label="ATM machines" name="atmMachines" value={form.atmMachines} onChange={handleChange} type="number" />
           </div>
 
           {error && <p className="mt-4 rounded-lg border border-[#f2c5c2] bg-[#fff7f6] p-3 text-sm text-[#c2413b]" role="alert">{error}</p>}
 
           <div className="mt-6 flex gap-3">
-            <button type="submit" disabled={isSaving} className="rounded-lg bg-[#102d54] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#1d5b9e] disabled:cursor-not-allowed disabled:opacity-70">{isSaving ? 'Saving...' : editingId ? 'Save changes' : 'Add branch'}</button>
+            <button type="submit" disabled={isSaving || !editingId} className="rounded-lg bg-[#102d54] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#1d5b9e] disabled:cursor-not-allowed disabled:opacity-70">{isSaving ? 'Saving...' : 'Save changes'}</button>
             <button type="button" onClick={() => { cancelEdit(); setIsFormOpen(false) }} className="rounded-lg border border-[#dce4ee] px-5 py-2.5 text-sm font-semibold text-[#52657d] hover:border-[#1d5b9e]">Cancel</button>
           </div>
             </form>
@@ -523,7 +601,7 @@ export function BranchEntryContent({ onBack, onSaved, username, roleId = 'ambass
 
         <section className="mt-6 rounded-2xl border border-[#e5ebf2] bg-white p-5 shadow-[0_8px_24px_rgba(16,45,84,0.05)] sm:p-6">
           <h2 className="text-lg font-bold text-[#102d54]">{roleId === 'ambassador' ? 'My branches' : 'Saved branches'} ({branches.length})</h2>
-          {isLoading ? <p className="mt-3 flex items-center gap-2 text-sm text-[#718096]"><span className="h-4 w-4 animate-spin rounded-full border-2 border-[#1d5b9e] border-t-transparent" />Loading branches...</p> : branches.length === 0 ? <p className="mt-3 text-sm text-[#718096]">No branches added yet.</p> : (
+          {isLoading ? <p className="mt-3 flex items-center gap-2 text-sm text-[#718096]"><span className="h-4 w-4 animate-spin rounded-full border-2 border-[#1d5b9e] border-t-transparent" />Loading branches...</p> : branches.length === 0 ? <p className="mt-3 text-sm text-[#718096]">No branches assigned yet.</p> : (
             <div className="mt-4 overflow-hidden rounded-lg border border-[#e5ebf2]">
               {branches.map((branch) => (
                 <article key={branch.id} className="grid min-h-14 grid-cols-[minmax(9rem,1.4fr)_minmax(8rem,1fr)_auto] items-center gap-3 border-b border-[#edf1f5] px-4 py-3 last:border-0 sm:gap-6">
@@ -531,14 +609,36 @@ export function BranchEntryContent({ onBack, onSaved, username, roleId = 'ambass
                     <h3 className="truncate text-sm font-bold text-[#102d54]">{branch.branchName}</h3>
                     <p className="truncate text-xs text-[#718096]">{branch.branchLocation || 'Location not provided'}</p>
                     {roleId === 'service-desk-manager' && (
-                      <p className="truncate text-xs text-[#52657d]">Ambassador: {branch.ambassadorName || 'Not assigned'}</p>
+                      <>
+                        <p className="truncate text-xs text-[#52657d]">Ambassador: {branch.ambassadorName || 'Not assigned'}</p>
+                        {!branch.assignmentAccepted && <p className="text-xs font-semibold text-amber-700">Awaiting ambassador acceptance</p>}
+                      </>
                     )}
                   </div>
-                  <p className="text-xs text-[#52657d]"><span className="font-bold text-[#102d54]">{branch.workingComputers}</span> working computers</p>
-                  {(roleId === 'service-desk-manager' || branch.createdBy === username || (roleId === 'ambassador' && branch.ambassadorName === ambassadorName)) && <div className="flex gap-4">
+                  <div className="text-xs text-[#52657d]">
+                    <p><span className="font-bold text-[#102d54]">{branch.workingComputers}</span> all computers</p>
+                    <p className="mt-1"><span className="font-bold text-[#102d54]">{branch.activeComputers}</span> working computers</p>
+                    {branch.atmMachines !== '' && branch.atmMachines !== null && (
+                      <p className="mt-1"><span className="font-bold text-[#102d54]">{branch.atmMachines}</span> ATM machines</p>
+                    )}
+                  </div>
+                  {roleId === 'service-desk-manager' ? (
+                    <div className="flex gap-4">
+                      <button type="button" onClick={() => editBranch(branch)} className="text-sm font-bold text-[#1d5b9e] hover:underline">Edit</button>
+                      <button type="button" onClick={() => handleDelete(branch.id)} className="text-sm font-bold text-[#c2413b] hover:underline">Delete</button>
+                    </div>
+                  ) : branch.assignmentAccepted ? (
                     <button type="button" onClick={() => editBranch(branch)} className="text-sm font-bold text-[#1d5b9e] hover:underline">Edit</button>
-                    <button type="button" onClick={() => handleDelete(branch.id)} className="text-sm font-bold text-[#c2413b] hover:underline">Delete</button>
-                  </div>}
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={acceptingBranchId === branch.id}
+                      onClick={() => handleAcceptAssignment(branch)}
+                      className="text-sm font-bold text-emerald-700 hover:underline disabled:opacity-60"
+                    >
+                      {acceptingBranchId === branch.id ? 'Accepting...' : 'Accept assignment'}
+                    </button>
+                  )}
                 </article>
               ))}
             </div>

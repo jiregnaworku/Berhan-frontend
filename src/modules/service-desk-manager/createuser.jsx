@@ -29,11 +29,23 @@ function Field({ label, name, value, onChange, type = 'text', autoComplete, requ
 }
 
 function roleLabel(role) {
-  return role === 'service-desk-manager' ? 'Service desk manager' : role === 'branch-manager' ? 'Branch manager' : 'Ambassador'
+  return role === 'service-desk-manager'
+    ? 'Service desk manager'
+    : role === 'section-head'
+    ? 'Section Head'
+    : role === 'branch-manager'
+    ? 'Branch manager'
+    : 'Ambassador'
 }
 
 function generatedUsername(firstName) {
   return firstName.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function generatedEmail(firstName, lastName) {
+  const first = generatedUsername(firstName)
+  const last = generatedUsername(lastName)
+  return first && last ? `${first}.${last}@berhanbanksc.com` : ''
 }
 
 export function CreateUser({ onCreated, username }) {
@@ -68,7 +80,10 @@ export function CreateUser({ onCreated, username }) {
     setSuccess('')
     setIsSaving(true)
     try {
-      const savedUser = editingUser ? await updateUser(editingUser.id, form) : await createUser(form)
+      const payload = editingUser
+        ? form
+        : { ...form, email: generatedEmail(form.first_name, form.last_name) }
+      const savedUser = editingUser ? await updateUser(editingUser.id, payload) : await createUser(payload)
       setUsers((current) => editingUser
         ? current.map((user) => user.id === savedUser.id ? savedUser : user)
         : [savedUser, ...current])
@@ -76,7 +91,9 @@ export function CreateUser({ onCreated, username }) {
       setEditingUser(null)
       setIsFormOpen(false)
       onCreated?.(savedUser)
-      setSuccess(editingUser ? 'User updated successfully.' : 'User created successfully.')
+      setSuccess(editingUser
+        ? 'User updated successfully.'
+        : `User created. Username: ${savedUser.username}. Temporary password: BrB@${savedUser.username}. They must change it at first login.`)
       setTimeout(() => setSuccess(''), 4000)
     } catch (saveError) {
       setError(Object.values(saveError.errors || {}).flat()[0] || saveError.message)
@@ -166,7 +183,7 @@ export function CreateUser({ onCreated, username }) {
         <div>
         <p className="mb-1 text-xs font-bold uppercase tracking-[0.16em] text-[#e09f1f]">User administration</p>
         <h1 className="text-2xl font-bold text-[#102d54]">Managed users</h1>
-        <p className="mt-1 text-sm text-[#718096]">Create and manage ambassador and manager accounts. New users receive a default password based on their first name.</p>
+        <p className="mt-1 text-sm text-[#718096]">Create and manage ambassador, manager, and Section Head accounts. New users receive a temporary password based on their username and must change it at first login.</p>
         </div>
         <button type="button" onClick={startCreating} className="rounded-lg bg-[#102d54] px-4 py-2 text-sm font-bold text-white hover:bg-[#1d5b9e]">Create new user</button>
       </div>
@@ -187,7 +204,7 @@ export function CreateUser({ onCreated, username }) {
           <label className="block col-span-2 sm:col-span-1">
             <span className="mb-1.5 block text-xs font-bold text-[#52657d]">Role</span>
             <select name="role" value={form.role} onChange={handleRoleChange} required className="min-h-10 w-full rounded-lg border border-[#dce4ee] bg-[#fbfcfe] px-3 py-2 text-sm text-[#1f2937] outline-none focus:border-[#1d5b9e] focus:ring-[3px] focus:ring-[#1d5b9e]/[0.14]">
-              {['ambassador', 'service-desk-manager'].map((role) => <option key={role} value={role}>{roleLabel(role)}</option>)}
+              {['ambassador', 'service-desk-manager', 'section-head'].map((role) => <option key={role} value={role}>{roleLabel(role)}</option>)}
             </select>
           </label>
           <>
@@ -195,7 +212,7 @@ export function CreateUser({ onCreated, username }) {
             <Field label="Last name" name="last_name" value={form.last_name} onChange={handleChange} autoComplete="family-name" />
             <Field label="Username" name="username_preview" value={editingUser?.username || generatedUsername(form.first_name)} onChange={() => {}} autoComplete="username" required={false} readOnly />
             {editingUser?.branch?.branch_name && <Field label="Branch" name="branch_preview" value={editingUser.branch.branch_name} onChange={() => {}} required={false} readOnly />}
-            <Field label="Email" name="email" value={form.email} onChange={handleChange} type="email" autoComplete="email" />
+            <Field label="Email" name="email" value={editingUser ? form.email : generatedEmail(form.first_name, form.last_name)} onChange={handleChange} type="email" autoComplete="email" readOnly={!editingUser} />
             <Field label="Phone number" name="phone" value={form.phone} onChange={handleChange} autoComplete="tel" />
             <Field label="ID number" name="id_number" value={form.id_number} onChange={handleChange} />
           </>
@@ -219,6 +236,7 @@ export function CreateUser({ onCreated, username }) {
               <option value="all">All roles</option>
               <option value="ambassador">Ambassadors</option>
               <option value="service-desk-manager">Service desk managers</option>
+              <option value="section-head">Section Heads</option>
             </select>
           </div>
         </div>

@@ -15,7 +15,16 @@ const ISSUE_OPTIONS = {
   'User Right Issue': ["Don't have user", 'User expired'],
   'Application Issue': ['Not installed at all', 'Installed but not working'],
 }
-const emptyForm = { mto: '', status: '', issueType: '', issueDetail: '', remark: '' }
+const emptyForm = {
+  mto: '',
+  status: '',
+  issueType: '',
+  issueDetail: '',
+  mtoIpAddress: '',
+  desktopUsername: '',
+  desktopPassword: '',
+  remark: '',
+}
 const PAGE_SIZE = 30
 const MAX_PICKER_OPTIONS = 40
 
@@ -41,6 +50,19 @@ function formatDate(value) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
   return date.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+}
+
+function formatReportTimestamp(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
 }
 
 function Switch({ isOn, isBusy, disabled, onClick }) {
@@ -163,6 +185,7 @@ export function MtoStatusContent({ roleId = 'ambassador', username, onBack }) {
   const isBranchManager = roleId === 'branch-manager'
   const isAmbassador = roleId === 'ambassador'
   const isManager = roleId === 'service-desk-manager'
+  const isSectionHead = roleId === 'section-head'
   const canToggle = isAmbassador || isManager
 
   const [branches, setBranches] = useState([])
@@ -178,7 +201,8 @@ export function MtoStatusContent({ roleId = 'ambassador', username, onBack }) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [acceptingId, setAcceptingId] = useState(null)
 
-  const [searchText, setSearchText] = useState('')
+  const [filterBranch, setFilterBranch] = useState('')
+  const [filterAmbassador, setFilterAmbassador] = useState('')
   const [filterMto, setFilterMto] = useState('')
   const [filterState, setFilterState] = useState('')
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
@@ -197,6 +221,10 @@ export function MtoStatusContent({ roleId = 'ambassador', username, onBack }) {
   }, [notify])
 
   const branchMap = useMemo(() => new Map(branches.map((branch) => [String(branch.id), branch])), [branches])
+  const reportAmbassadors = useMemo(
+    () => [...new Set(branches.map((branch) => branch.createdBy).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [branches],
+  )
 
   // A branch manager only ever receives their own branch
   const myBranch = isBranchManager ? branches[0] : null
@@ -207,20 +235,17 @@ export function MtoStatusContent({ roleId = 'ambassador', username, onBack }) {
   const pendingCount = statuses.filter((row) => row.reviewState === 'pending').length
 
   const filteredStatuses = useMemo(() => {
-    const tokens = norm(searchText).split(/\s+/).filter(Boolean)
     return statuses.filter((row) => {
+      if (filterBranch && String(row.branchId) !== String(filterBranch)) return false
+      const branch = branchMap.get(String(row.branchId))
+      if (filterAmbassador && branch?.createdBy !== filterAmbassador) return false
       if (filterMto && row.mto !== filterMto) return false
       if (filterState && row.reviewState !== filterState) return false
-      if (tokens.length) {
-        const branch = branchMap.get(String(row.branchId))
-        const key = norm(`${branch?.branchName || ''} ${branch?.branchCode || ''}`)
-        if (!tokens.every((token) => key.includes(token))) return false
-      }
       return true
     })
-  }, [statuses, branchMap, searchText, filterMto, filterState])
+  }, [statuses, branchMap, filterBranch, filterAmbassador, filterMto, filterState])
 
-  useEffect(() => setVisibleCount(PAGE_SIZE), [searchText, filterMto, filterState])
+  useEffect(() => setVisibleCount(PAGE_SIZE), [filterBranch, filterAmbassador, filterMto, filterState])
 
   // Choosing a different status or issue type clears the choices that depended on it
   function handleFormChange(event) {
@@ -236,14 +261,16 @@ export function MtoStatusContent({ roleId = 'ambassador', username, onBack }) {
     })
   }
 
-  // The remark box (and Submit) appear once the choices above it are complete
-  const showRemark =
+  const showSubmissionFields =
     form.status === 'Working' || (form.status === 'Not working' && Boolean(form.issueType) && Boolean(form.issueDetail))
+  const hasRequiredCredentials = Boolean(
+    form.mtoIpAddress.trim() && form.desktopUsername.trim() && form.desktopPassword.trim(),
+  )
 
   async function handleSubmit(event) {
     event.preventDefault()
-    if (!form.remark.trim()) {
-      const message = 'Please write a remark.'
+    if (!hasRequiredCredentials) {
+      const message = 'Enter the MTO IP address, desktop username, and desktop password.'
       setError(message)
       notify(message)
       return
@@ -314,8 +341,42 @@ export function MtoStatusContent({ roleId = 'ambassador', username, onBack }) {
     }
   }
 
-  const hasFilters = Boolean(searchText || filterMto || filterState)
+  const hasFilters = Boolean(filterBranch || filterAmbassador || filterMto || filterState)
   const shownStatuses = filteredStatuses.slice(0, visibleCount)
+
+  function downloadReport() {
+    const reportRows = [
+      ['Branch', 'Branch code', 'MTO', 'Status', 'Issue type', 'Issue detail', 'MTO IP address', 'Desktop username', 'Remark', 'Submitted by', 'Response', 'Accepted by', 'Accepted at', 'Reported at'],
+      ...filteredStatuses.map((row) => {
+        const branch = branchMap.get(String(row.branchId))
+        return [
+          branch?.branchName || 'Unknown branch',
+          branch?.branchCode || '',
+          row.mto,
+          row.status,
+          row.issueType,
+          row.issueDetail,
+          row.mtoIpAddress,
+          row.desktopUsername,
+          row.remark,
+          row.submittedBy,
+          row.reviewState,
+          row.acceptedBy,
+          formatReportTimestamp(row.acceptedAt),
+          formatReportTimestamp(row.createdAt),
+        ]
+      }),
+    ]
+    const csv = reportRows
+      .map((row) => row.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(','))
+      .join('\r\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `mto-status-full-report-${new Date().toISOString().slice(0, 10)}.csv`
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
 
   return (
     <div className="mx-auto max-w-5xl text-[#1f2937]">
@@ -328,9 +389,21 @@ export function MtoStatusContent({ roleId = 'ambassador', username, onBack }) {
               ? 'Tell your ambassador how each money transfer operator is doing at your branch.'
               : isAmbassador
               ? 'Let your branch managers report MTO status, then respond to what they send.'
+              : isSectionHead
+              ? 'Read MTO reports across branches and download a report. You cannot edit or respond to reports.'
               : 'Choose which branches can report MTO status, and see every report.'}
           </p>
         </div>
+        {(isAmbassador || isManager || isSectionHead) && (
+          <button
+            type="button"
+            onClick={downloadReport}
+            disabled={isLoading || filteredStatuses.length === 0}
+            className="rounded-full bg-[#003498] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#00246B] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Download report
+          </button>
+        )}
         {onBack && (
           <button
             type="button"
@@ -345,6 +418,12 @@ export function MtoStatusContent({ roleId = 'ambassador', username, onBack }) {
       {error && (
         <p className="mb-4 rounded-2xl bg-[#fdeceb] px-4 py-3 text-sm text-[#b3372f]" role="alert">
           {error}
+        </p>
+      )}
+
+      {isSectionHead && pendingCount > 0 && (
+        <p className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800" role="status" aria-live="polite">
+          {pendingCount} MTO {pendingCount === 1 ? 'report is' : 'reports are'} waiting for review. Reports are read-only for your role.
         </p>
       )}
 
@@ -418,6 +497,11 @@ export function MtoStatusContent({ roleId = 'ambassador', username, onBack }) {
                   Your ambassador hasn't turned editing on for your branch yet. Ask them to turn it on, then come back here.
                 </p>
               )}
+              {canReport && form.status && (
+                <p className="mb-4 text-xs text-[#52657d]">
+                  MTO IP address, desktop username, and desktop password are required for both Working and Not working reports.
+                </p>
+              )}
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block">
@@ -475,13 +559,64 @@ export function MtoStatusContent({ roleId = 'ambassador', username, onBack }) {
                     </select>
                   </label>
                 )}
+                {form.status && (
+                  <>
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-semibold text-[#52657d]">
+                        MTO IP address <span className="text-[#b3372f]">*</span>
+                      </span>
+                      <input
+                        name="mtoIpAddress"
+                        type="text"
+                        inputMode="url"
+                        autoComplete="off"
+                        value={form.mtoIpAddress}
+                        onChange={handleFormChange}
+                        required
+                        disabled={!canReport}
+                        className={fieldClass}
+                        placeholder="192.168.1.10"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-semibold text-[#52657d]">
+                        Desktop username <span className="text-[#b3372f]">*</span>
+                      </span>
+                      <input
+                        name="desktopUsername"
+                        type="text"
+                        autoComplete="off"
+                        value={form.desktopUsername}
+                        onChange={handleFormChange}
+                        required
+                        disabled={!canReport}
+                        className={fieldClass}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-semibold text-[#52657d]">
+                        Desktop password <span className="text-[#b3372f]">*</span>
+                      </span>
+                      <input
+                        name="desktopPassword"
+                        type="password"
+                        autoComplete="new-password"
+                        value={form.desktopPassword}
+                        onChange={handleFormChange}
+                        required
+                        disabled={!canReport}
+                        className={fieldClass}
+                      />
+                    </label>
+                  </>
+                )}
               </div>
 
-              {showRemark && (
+              {showSubmissionFields && (
                 <>
                   <label className="mt-4 block">
                     <span className="mb-1 block text-xs font-semibold text-[#52657d]">
-                      Remark <span className="text-[#b3372f]">*</span>
+                      Remark <span className="font-normal text-[#8a98ab]">(optional)</span>
                     </span>
                     <textarea
                       name="remark"
@@ -489,7 +624,6 @@ export function MtoStatusContent({ roleId = 'ambassador', username, onBack }) {
                       onChange={handleFormChange}
                       rows="3"
                       maxLength={500}
-                      required
                       disabled={!canReport}
                       placeholder={
                         form.status === 'Working'
@@ -500,10 +634,10 @@ export function MtoStatusContent({ roleId = 'ambassador', username, onBack }) {
                     />
                   </label>
                   <div className="mt-4 flex items-center justify-end gap-3">
-                    {!form.remark.trim() && <span className="text-xs text-[#8a98ab]">A remark is required.</span>}
+                    {!hasRequiredCredentials && <span className="text-xs text-[#8a98ab]">Complete the required connection details.</span>}
                     <button
                       type="submit"
-                      disabled={!canReport || isSubmitting || !form.remark.trim()}
+                      disabled={!canReport || isSubmitting || !hasRequiredCredentials}
                       className="rounded-full bg-[#003498] px-6 py-2 text-sm font-semibold text-white transition hover:bg-[#00246B] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {isSubmitting ? 'Submitting...' : 'Submit'}
@@ -534,17 +668,32 @@ export function MtoStatusContent({ roleId = 'ambassador', username, onBack }) {
 
         <div className="mb-4 flex flex-wrap items-end gap-3">
           {!isBranchManager && (
+            <>
             <div className="min-w-[14rem] flex-1">
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-[#52657d]">Search branch</span>
-                <input
-                  value={searchText}
-                  onChange={(event) => setSearchText(event.target.value)}
-                  placeholder="Branch name or code"
-                  className={fieldClass}
+                <span className="mb-1 block text-xs font-semibold text-[#52657d]">Branch</span>
+                <BranchPicker
+                  branches={branches}
+                  value={filterBranch}
+                  onChange={setFilterBranch}
+                  placeholder="All branches (search name or code)"
                 />
               </label>
             </div>
+            {(isManager || isSectionHead) && (
+              <div className="w-44">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-[#52657d]">Ambassador</span>
+                  <select value={filterAmbassador} onChange={(event) => setFilterAmbassador(event.target.value)} className={fieldClass}>
+                    <option value="">All ambassadors</option>
+                    {reportAmbassadors.map((ambassador) => (
+                      <option key={ambassador} value={ambassador}>{ambassador}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            )}
+            </>
           )}
           <div className="w-44">
             <label className="block">
@@ -573,7 +722,8 @@ export function MtoStatusContent({ roleId = 'ambassador', username, onBack }) {
             <button
               type="button"
               onClick={() => {
-                setSearchText('')
+                setFilterBranch('')
+                setFilterAmbassador('')
                 setFilterMto('')
                 setFilterState('')
               }}
@@ -625,6 +775,12 @@ export function MtoStatusContent({ roleId = 'ambassador', username, onBack }) {
                           {row.issueDetail && (
                             <span className="rounded-full bg-[#f1f4f9] px-2.5 py-0.5 text-xs font-medium text-[#52657d]">{row.issueDetail}</span>
                           )}
+                        </div>
+                      )}
+                      {(row.mtoIpAddress || row.desktopUsername) && (
+                        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#52657d]">
+                          {row.mtoIpAddress && <span><strong>MTO IP:</strong> {row.mtoIpAddress}</span>}
+                          {row.desktopUsername && <span><strong>Desktop user:</strong> {row.desktopUsername}</span>}
                         </div>
                       )}
                       {row.remark && (

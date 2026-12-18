@@ -13,22 +13,24 @@ import ItRelatedInfoContent from '../../shared/components/ItRelatedInfoContent.j
 import { MtoStatusContent } from '../../shared/components/MtoStatus.jsx'
 import { OurBranchContent } from './ourbranch.jsx'
 import SettingsContent from '../../shared/components/SettingsContent.jsx'
-import { fetchBranches } from '../ambassador/branchStore.js'
+import { fetchBranchDirectory, fetchBranches } from '../ambassador/branchStore.js'
 import { fetchWorkbookRows } from '../ambassador/computerWorkbookStore.js'
 import { fetchProfile } from '../../shared/components/settingsStore.js'
 
 function BranchManagerDashboard({ username }) {
-  const [activeView, setActiveView] = useState('overview')
+  const [activeView, setActiveView] = useState('our-branch')
   const [branchName, setBranchName] = useState('')
+  const primaryNavAction = (
+    <SidebarButton
+      active={activeView === 'our-branch'}
+      onClick={() => setActiveView('our-branch')}
+      icon={<BranchIcon />}
+    >
+      My Branch Info
+    </SidebarButton>
+  )
   const navAction = (
     <div className="flex flex-col items-stretch gap-1.5">
-      <SidebarButton
-        active={activeView === 'our-branch'}
-        onClick={() => setActiveView('our-branch')}
-        icon={<BranchIcon />}
-      >
-        My Branch Info
-      </SidebarButton>
       <SidebarButton
         active={activeView === 'mto-status'}
         onClick={() => setActiveView('mto-status')}
@@ -63,7 +65,16 @@ function BranchManagerDashboard({ username }) {
   }, [])
 
   return (
-    <DashboardLayout roleId="branch-manager" username={username} branchName={branchName} navAction={navAction} dashboardActive={activeView === 'overview'}>
+    <DashboardLayout
+      roleId="branch-manager"
+      username={username}
+      branchName={branchName}
+      primaryNavAction={primaryNavAction}
+      navAction={navAction}
+      dashboardActive={activeView === 'overview'}
+      dashboardLabel="Other Branch Information"
+      dashboardOnClick={() => setActiveView('overview')}
+    >
       {activeView === 'our-branch' ? <OurBranchContent /> : activeView === 'mto-status' ? <MtoStatusContent roleId="branch-manager" username={username} /> : activeView === 'settings' ? <SettingsContent username={username} /> : activeView === 'it-related-info' ? <ItRelatedInfoContent /> : <BranchManagerOverview username={username} />}
     </DashboardLayout>
   )
@@ -76,11 +87,11 @@ function BranchManagerOverview({ username }) {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    Promise.all([fetchProfile(), fetchBranches(), fetchWorkbookRows()])
-      .then(([profile, branches, computers]) => {
+    Promise.all([fetchProfile(), fetchBranchDirectory(), fetchWorkbookRows()])
+      .then(([profile, branchDirectory, computers]) => {
         const branchComputers = computers.filter((computer) => String(computer.branchId) === String(profile.branch_id))
         setCounts({
-          branches: branches.length,
+          branches: branchDirectory.length,
           computers: branchComputers.length,
           activeComputers: branchComputers.filter((computer) => computer.status === 'Active').length,
         })

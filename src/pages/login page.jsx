@@ -50,7 +50,7 @@ function LoginPage() {
 
     try {
       const user = await authenticateUser(username, password)
-      window.location.assign(`/dashboard/${user.role}`)
+      window.location.assign(user.must_change_password ? '/change-password' : `/dashboard/${user.role}`)
     } catch (loginError) {
       if (loginError.status === 422 || loginError.status === 401) {
         setError('Invalid username or password.')
@@ -76,7 +76,7 @@ function LoginPage() {
           <div className="relative">
             <div className="mb-6 h-1 w-12 rounded-full bg-[#f7941d]" />
             <h1 className="mb-3 text-[2.2rem] font-semibold leading-tight tracking-[-0.02em] text-white">Welcome Back</h1>
-            <p className="max-w-[18rem] text-[1rem] font-normal leading-relaxed tracking-[0.005em] text-white/75">Service Desk Information Management System</p>
+            <p className="max-w-[18rem] text-[1rem] font-normal leading-relaxed tracking-[0.005em] text-white/75">IT-Service Desk Information Management System</p>
           </div>
         </section>
 

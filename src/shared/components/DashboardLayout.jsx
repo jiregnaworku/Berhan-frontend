@@ -196,7 +196,17 @@ export function SidebarLink({ href, label, icon, active = false }) {
   )
 }
 
-export function DashboardLayout({ roleId, username, navAction, dashboardActive, children, branchName }) {
+export function DashboardLayout({
+  roleId,
+  username,
+  navAction,
+  primaryNavAction,
+  dashboardActive,
+  dashboardLabel = 'Dashboard',
+  dashboardOnClick,
+  children,
+  branchName,
+}) {
   const role = roles[roleId]
   const isDashboardPage = dashboardActive ?? window.location.pathname === role.route
   const [toast, setToast] = useState(null)
@@ -227,7 +237,10 @@ export function DashboardLayout({ roleId, username, navAction, dashboardActive, 
 </a>
           </div>
           <nav className="flex flex-1 flex-col gap-1.5 px-3 py-4 overflow-y-auto" aria-label="Main navigation">
-            <SidebarLink href={role.route} label="Dashboard" icon={<DashboardIcon />} active={isDashboardPage} />
+            {primaryNavAction}
+            {dashboardOnClick
+              ? <SidebarButton active={isDashboardPage} onClick={dashboardOnClick} icon={<DashboardIcon />}>{dashboardLabel}</SidebarButton>
+              : <SidebarLink href={role.route} label={dashboardLabel} icon={<DashboardIcon />} active={isDashboardPage} />}
             {navAction}
           </nav>
           <div className="border-t border-white/10 p-3">
@@ -265,7 +278,10 @@ export function DashboardLayout({ roleId, username, navAction, dashboardActive, 
           </header>
           <div className="border-b border-white/10 bg-[#003498] px-4 py-3 lg:hidden">
             <nav className="flex flex-wrap gap-2" aria-label="Main navigation">
-              <SidebarLink href={role.route} label="Dashboard" icon={<DashboardIcon />} active={isDashboardPage} />
+              {primaryNavAction}
+              {dashboardOnClick
+                ? <SidebarButton active={isDashboardPage} onClick={dashboardOnClick} icon={<DashboardIcon />}>{dashboardLabel}</SidebarButton>
+                : <SidebarLink href={role.route} label={dashboardLabel} icon={<DashboardIcon />} active={isDashboardPage} />}
               {navAction}
             </nav>
           </div>

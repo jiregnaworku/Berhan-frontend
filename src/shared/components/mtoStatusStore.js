@@ -37,6 +37,8 @@ function fromApiStatus(row) {
     status: row.status || '',
     issueType: row.issue_type || '',
     issueDetail: row.issue_detail || '',
+    mtoIpAddress: row.mto_ip_address || '',
+    desktopUsername: row.desktop_username || '',
     remark: row.remark || '',
     submittedBy: row.submitted_by || '',
     reviewState: row.review_state || 'pending',
@@ -57,7 +59,16 @@ export async function fetchMtoOverview() {
 }
 
 // Branch manager only (and only while editing is turned on for the branch).
-export async function submitMtoStatus({ mto, status, issueType, issueDetail, remark }) {
+export async function submitMtoStatus({
+  mto,
+  status,
+  issueType,
+  issueDetail,
+  mtoIpAddress,
+  desktopUsername,
+  desktopPassword,
+  remark,
+}) {
   const { mtoStatus } = await request('/mto-statuses', {
     method: 'POST',
     body: JSON.stringify({
@@ -65,6 +76,9 @@ export async function submitMtoStatus({ mto, status, issueType, issueDetail, rem
       status,
       issue_type: issueType || null,
       issue_detail: issueDetail || null,
+      mto_ip_address: mtoIpAddress || null,
+      desktop_username: desktopUsername || null,
+      desktop_password: desktopPassword || null,
       remark: remark || null,
     }),
   })

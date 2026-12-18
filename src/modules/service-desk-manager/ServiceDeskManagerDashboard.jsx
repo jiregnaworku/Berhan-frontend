@@ -14,7 +14,7 @@ import {
 import BranchDirectory from '../../shared/components/BranchDirectory.jsx'
 import { BranchEntryContent } from '../ambassador/branchentry.jsx'
 import { ComputerWorkbookContent } from '../ambassador/computerWorkbook.jsx'
-import { fetchBranches } from '../ambassador/branchStore.js'
+import { fetchBranchDirectory } from '../ambassador/branchStore.js'
 import { CreateUser } from './createuser.jsx'
 import { fetchUserSummary } from './userStore.js'
 import SettingsContent from '../../shared/components/SettingsContent.jsx'
@@ -25,15 +25,15 @@ import PreventiveOperation from './priventive.jsx'
 
 function ServiceDeskManagerDashboard({ username }) {
   const [activeView, setActiveView] = useState(window.location.pathname.endsWith('/settings') ? 'settings' : 'overview')
-  const [branches, setBranches] = useState([])
-  const [userSummary, setUserSummary] = useState({ totalUsers: 0, ambassadors: 0, managers: 0 })
+  const [branchCount, setBranchCount] = useState(0)
+  const [userSummary, setUserSummary] = useState({ totalUsers: 0, ambassadors: 0, sectionHeads: 0 })
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    Promise.all([fetchBranches(), fetchUserSummary()])
-      .then(([loadedBranches, loadedSummary]) => {
-        setBranches(loadedBranches)
+    Promise.all([fetchBranchDirectory(), fetchUserSummary()])
+      .then(([branchDirectory, loadedSummary]) => {
+        setBranchCount(branchDirectory.length)
         setUserSummary(loadedSummary)
       })
       .catch((loadError) => setError(loadError.message))
@@ -102,10 +102,11 @@ function ServiceDeskManagerDashboard({ username }) {
   )
 
   function handleCreated(user) {
+    const isCountedUser = ['ambassador', 'service-desk-manager', 'section-head'].includes(user.role)
     setUserSummary((current) => ({
-      totalUsers: current.totalUsers + 1,
+      totalUsers: current.totalUsers + (isCountedUser ? 1 : 0),
       ambassadors: current.ambassadors + (user.role === 'ambassador' ? 1 : 0),
-      managers: current.managers + (user.role === 'ambassador' ? 0 : 1),
+      sectionHeads: current.sectionHeads + (user.role === 'section-head' ? 1 : 0),
     }))
   }
 
@@ -135,10 +136,10 @@ function ServiceDeskManagerDashboard({ username }) {
           {error && <p className="mb-5 rounded-lg border border-[#f2c5c2] bg-[#fff7f6] p-3 text-sm text-[#c2413b]" role="alert">{error}</p>}
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
             {[
-              ['Total branches', branches.length],
+              ['Total branches', branchCount],
               ['Total users', userSummary.totalUsers],
               ['Ambassadors', userSummary.ambassadors],
-              ['Managers', userSummary.managers],
+              ['Section Heads', userSummary.sectionHeads],
             ].map(([label, value]) => (
               <section key={label} className="rounded-lg border border-[#e0e7ec] bg-white p-5 shadow-[0_3px_10px_rgba(16,45,84,0.08)]">
                 <p className="text-sm font-medium text-[#718096]">{label}</p>

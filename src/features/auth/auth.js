@@ -9,6 +9,17 @@ export function getAuthenticatedUser() {
   }
 }
 
+function saveAuthenticatedUser(user) {
+  const session = {
+    username: user.username,
+    role: user.role,
+    must_change_password: Boolean(user.must_change_password),
+  }
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session))
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+  return session
+}
+
 export async function authenticateUser(username, password) {
   const response = await fetch('/api/login', {
     method: 'POST',
@@ -24,10 +35,31 @@ export async function authenticateUser(username, password) {
   }
 
   const { user } = await response.json()
-  const session = { username: user.username, role: user.role }
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session))
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session))
-  return session
+  return saveAuthenticatedUser(user)
+}
+
+export async function changePassword(currentPassword, password, passwordConfirmation) {
+  const response = await fetch('/api/change-password', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({
+      current_password: currentPassword,
+      password,
+      password_confirmation: passwordConfirmation,
+    }),
+  })
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    const error = new Error(body.message || 'Unable to change your password.')
+    error.errors = body.errors || {}
+    error.status = response.status
+    throw error
+  }
+
+  const { user } = await response.json()
+  return saveAuthenticatedUser(user)
 }
 
 export async function clearSession() {

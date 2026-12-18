@@ -93,6 +93,8 @@ function Detail({ label, children }) {
 export function ComputerWorkbookContent({ onBack, username, roleId = 'ambassador' }) {
   const { notify } = useDashboardToast()
   const isManager = roleId === 'service-desk-manager'
+  const isSectionHead = roleId === 'section-head'
+  const canViewAllBranches = isManager || isSectionHead
   const [branches, setBranches] = useState([])
   const [rows, setRows] = useState([])
   const [form, setForm] = useState(emptyRow)
@@ -116,7 +118,7 @@ export function ComputerWorkbookContent({ onBack, username, roleId = 'ambassador
   useEffect(() => {
     Promise.all([fetchBranches(), fetchWorkbookRows(), fetchAmbassadors()])
       .then(([loadedBranches, loadedRows, loadedAmbassadors]) => {
-        setBranches(isManager ? loadedBranches : loadedBranches.filter((branch) => branch.createdBy === username))
+        setBranches(canViewAllBranches ? loadedBranches : loadedBranches.filter((branch) => branch.createdBy === username))
         setRows(loadedRows)
         setAmbassadors(loadedAmbassadors)
       })
@@ -125,7 +127,7 @@ export function ComputerWorkbookContent({ onBack, username, roleId = 'ambassador
         notify(loadError.message)
       })
       .finally(() => setIsLoading(false))
-  }, [isManager, notify, username])
+  }, [canViewAllBranches, notify, username])
 
   function handleChange(event) {
     const { name, value } = event.target
@@ -332,15 +334,17 @@ export function ComputerWorkbookContent({ onBack, username, roleId = 'ambassador
       {/* Header */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#102d54]">{isManager ? 'Computers' : 'My computers'}</h1>
+          <h1 className="text-2xl font-bold text-[#102d54]">{canViewAllBranches ? 'Computers' : 'My computers'}</h1>
           <p className="mt-1 text-sm text-[#718096]">
             {isManager
               ? 'Every branch computer and its Kaspersky status.'
+              : isSectionHead
+              ? 'Every branch computer, available for viewing and reporting.'
               : 'The computers of your branches and their Kaspersky status.'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
+          {!isSectionHead && <button
             type="button"
             onClick={openAccess}
             className="flex items-center gap-2 rounded-full border border-[#003498] px-5 py-2 text-sm font-semibold text-[#003498] transition hover:bg-[#eef4ff]"
@@ -349,16 +353,16 @@ export function ComputerWorkbookContent({ onBack, username, roleId = 'ambassador
             {editingOnCount > 0 && (
               <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-bold text-white">{editingOnCount} on</span>
             )}
-          </button>
-          <BulkEntryButton branches={branches} rows={rows} onImported={handleBulkImported} />
+          </button>}
+          {!isSectionHead && <BulkEntryButton branches={branches} rows={rows} onImported={handleBulkImported} />}
           <ComputerReportButton rows={rows} branches={branches} />
-          <button
+          {!isSectionHead && <button
             type="button"
             onClick={startNewComputer}
             className="rounded-full bg-[#003498] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#00246B]"
           >
             + Add a computer
-          </button>
+          </button>}
           {onBack && (
             <button
               type="button"
@@ -524,7 +528,7 @@ export function ComputerWorkbookContent({ onBack, username, roleId = 'ambassador
       )}
 
       {/* Kaspersky editing pop-up */}
-      {isAccessOpen && (
+      {isAccessOpen && !isSectionHead && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#102d54]/50 p-4 backdrop-blur-sm"
           role="presentation"
@@ -590,19 +594,23 @@ export function ComputerWorkbookContent({ onBack, username, roleId = 'ambassador
                             <span className={isOn ? 'font-semibold text-emerald-700' : ''}>{isOn ? 'Editing on' : 'Editing off'}</span>
                           </span>
                         </span>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={isOn}
-                          aria-label={`Kaspersky editing for ${branch.branchName}`}
-                          disabled={isBusy}
-                          onClick={() => handleToggleManagerEdit(branch)}
-                          className="shrink-0 rounded-full p-1 transition disabled:cursor-wait disabled:opacity-50"
-                        >
-                          <span className={`relative inline-flex h-6 w-11 items-center rounded-full transition ${isOn ? 'bg-emerald-500' : 'bg-gray-300'}`}>
-                            <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${isOn ? 'translate-x-5' : 'translate-x-0.5'}`} />
-                          </span>
-                        </button>
+                        {roleId === 'ambassador' && !branch.assignmentAccepted ? (
+                          <span className="shrink-0 text-xs font-medium text-amber-700">Accept assignment first</span>
+                        ) : (
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={isOn}
+                            aria-label={`Kaspersky editing for ${branch.branchName}`}
+                            disabled={isBusy}
+                            onClick={() => handleToggleManagerEdit(branch)}
+                            className="shrink-0 rounded-full p-1 transition disabled:cursor-wait disabled:opacity-50"
+                          >
+                            <span className={`relative inline-flex h-6 w-11 items-center rounded-full transition ${isOn ? 'bg-emerald-500' : 'bg-gray-300'}`}>
+                              <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${isOn ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                            </span>
+                          </button>
+                        )}
                       </li>
                     )
                   })}
@@ -739,14 +747,14 @@ export function ComputerWorkbookContent({ onBack, username, roleId = 'ambassador
       ) : rows.length === 0 ? (
         <div className="rounded-2xl bg-[#f6f8fb] px-4 py-14 text-center">
           <p className="text-base font-semibold text-[#102d54]">No computers yet</p>
-          <p className="mt-1 text-sm text-[#718096]">Add your first computer to start tracking its Kaspersky status.</p>
-          <button
+          <p className="mt-1 text-sm text-[#718096]">{isSectionHead ? 'No computer records are available.' : 'Add your first computer to start tracking its Kaspersky status.'}</p>
+          {!isSectionHead && <button
             type="button"
             onClick={startNewComputer}
             className="mt-5 rounded-full bg-[#003498] px-6 py-2 text-sm font-semibold text-white transition hover:bg-[#00246B]"
           >
             + Add a computer
-          </button>
+          </button>}
         </div>
       ) : filteredRows.length === 0 ? (
         <p className="rounded-2xl bg-[#f6f8fb] px-4 py-10 text-center text-sm text-[#718096]">
@@ -766,7 +774,7 @@ export function ComputerWorkbookContent({ onBack, username, roleId = 'ambassador
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-base font-semibold text-[#102d54]">{name}</span>
                     <span className="block truncate text-xs text-[#8a98ab]">
-                      {isManager && group.owner ? `${group.owner} • ` : ''}
+                      {canViewAllBranches && group.owner ? `${group.owner} • ` : ''}
                       {stats.count} {stats.count === 1 ? 'computer' : 'computers'}
                     </span>
                   </span>
@@ -824,20 +832,24 @@ export function ComputerWorkbookContent({ onBack, username, roleId = 'ambassador
                           ) : (
                             <span className="mr-2 text-xs italic text-gray-400">No status</span>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => editRow(row)}
-                            className="rounded-full px-3 py-1.5 text-xs font-semibold text-[#003498] transition hover:bg-[#e8eefb]"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(row.id)}
-                            className="rounded-full px-3 py-1.5 text-xs font-semibold text-[#b3372f] transition hover:bg-[#fdeceb]"
-                          >
-                            Delete
-                          </button>
+                          {!isSectionHead && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => editRow(row)}
+                                className="rounded-full px-3 py-1.5 text-xs font-semibold text-[#003498] transition hover:bg-[#e8eefb]"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(row.id)}
+                                className="rounded-full px-3 py-1.5 text-xs font-semibold text-[#b3372f] transition hover:bg-[#fdeceb]"
+                              >
+                                Delete
+                              </button>
+                            </>
+                          )}
                         </div>
 
                         {row.remark && (

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchBranches } from '../../modules/ambassador/branchStore.js'
+import { fetchBranchDirectory, fetchBranches } from '../../modules/ambassador/branchStore.js'
 
 function IpCard({ label, value }) {
   return (
@@ -12,6 +12,7 @@ function IpCard({ label, value }) {
 
 function BranchDirectory({ title = 'All branches', showStats = true }) {
   const [branches, setBranches] = useState([])
+  const [branchCount, setBranchCount] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
   const [selectedBranch, setSelectedBranch] = useState(null)
@@ -22,9 +23,12 @@ function BranchDirectory({ title = 'All branches', showStats = true }) {
   useEffect(() => {
     let isMounted = true
 
-    fetchBranches()
-      .then((loadedBranches) => {
-        if (isMounted) setBranches(loadedBranches)
+    Promise.all([fetchBranches(), fetchBranchDirectory()])
+      .then(([loadedBranches, branchDirectory]) => {
+        if (isMounted) {
+          setBranches(loadedBranches)
+          setBranchCount(branchDirectory.length)
+        }
       })
       .catch(() => {
         if (isMounted) setError('Unable to load branches. Please refresh and try again.')
@@ -88,7 +92,7 @@ function BranchDirectory({ title = 'All branches', showStats = true }) {
   }, [branches, search, selectedType, selectedAmbassador])
 
   const stats = [
-    ['Total Branches', branches.length],
+    ['Total Branches', branchCount],
     ['Ambassadors', ambassadors.length],
     ['Districts', new Set(branches.map((branch) => branch.branchLocation).filter(Boolean)).size],
     ['Showing', filteredBranches.length],
@@ -254,7 +258,9 @@ function BranchDirectory({ title = 'All branches', showStats = true }) {
                   <IpCard label="Kaspersky Server IP" value={selectedBranch.kasperskyServerIp} />
                 </div>
               </section>
-              <p className="text-[10px] text-[#61758c]">Working computers: <strong>{selectedBranch.workingComputers}</strong></p>
+              <p className="text-[10px] text-[#61758c]">All computers: <strong>{selectedBranch.workingComputers}</strong></p>
+              <p className="text-[10px] text-[#61758c]">Working computers: <strong>{selectedBranch.activeComputers}</strong></p>
+              <p className="text-[10px] text-[#61758c]">ATM machines: <strong>{selectedBranch.atmMachines || 'Not provided'}</strong></p>
             </div>
           </div>
         </div>

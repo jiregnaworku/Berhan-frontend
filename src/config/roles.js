@@ -42,6 +42,16 @@ export const roles = {
       'Branch support queue is back within SLA',
     ],
   },
+  'section-head': {
+    id: 'section-head',
+    label: 'Section Head',
+    description: 'Review branch information and manage reports and schedules.',
+    route: '/dashboard/section-head',
+    settingsRoute: '/dashboard/section-head/settings',
+    greeting: 'Your section overview',
+    stats: [],
+    activities: [],
+  },
   'branch-manager': {
     id: 'branch-manager',
     label: 'Branch Manager',

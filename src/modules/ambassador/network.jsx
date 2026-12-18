@@ -58,8 +58,9 @@ function getMonthLabel(date) {
   return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
 }
 
-export function NetworkContent({ username }) {
+export function NetworkContent({ username, roleId = 'ambassador' }) {
   const { notify } = useDashboardToast()
+  const canManageAllBranches = ['service-desk-manager', 'section-head'].includes(roleId)
   const [branches, setBranches] = useState([])
   const [registrations, setRegistrations] = useState([])
   const [form, setForm] = useState(emptyRegistration)
@@ -80,8 +81,9 @@ export function NetworkContent({ username }) {
 
   useEffect(() => {
     fetchBranches()
-      // An ambassador only sees and reports on the branches they own
-      .then((loadedBranches) => setBranches(loadedBranches.filter((branch) => branch.createdBy === username)))
+      .then((loadedBranches) => setBranches(
+        canManageAllBranches ? loadedBranches : loadedBranches.filter((branch) => branch.createdBy === username),
+      ))
       .catch(() => {
         const message = 'Unable to load branch information.'
         setBranches([])
@@ -89,7 +91,7 @@ export function NetworkContent({ username }) {
         notify(message)
       })
       .finally(() => setIsBranchesLoading(false))
-  }, [notify, username])
+  }, [canManageAllBranches, notify, username])
 
   // Everything is loaded once; the From / To months below filter it on screen
   useEffect(() => {
@@ -289,7 +291,7 @@ export function NetworkContent({ username }) {
 
   const branchTriggerLabel =
     selectedBranches.length === 0
-      ? 'Choose your branches'
+      ? canManageAllBranches ? 'Choose branches' : 'Choose your branches'
       : selectedBranches.length === 1
       ? selectedBranches[0]
       : `${selectedBranches.length} branches selected`
@@ -304,7 +306,9 @@ export function NetworkContent({ username }) {
         <div>
           <h1 className="text-2xl font-bold text-[#102d54]">Network & power outages</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Note down when a branch loses power or its network link, and look back at past incidents.
+            {canManageAllBranches
+              ? 'Manage outage reports across all branches.'
+              : 'Note down when a branch loses power or its network link, and look back at past incidents.'}
           </p>
         </div>
         <button
@@ -337,6 +341,8 @@ export function NetworkContent({ username }) {
                 <p className="mt-1 text-sm text-slate-500">
                   {editingId
                     ? 'Change the cause, date or notes for this branch.'
+                    : canManageAllBranches
+                    ? 'Choose branches, say what caused it, and save.'
                     : 'Choose your branches, say what caused it, and save.'}
                 </p>
               </div>
@@ -355,7 +361,7 @@ export function NetworkContent({ username }) {
               {/* Branches */}
               <div className="space-y-2">
                 <p className="text-sm font-semibold text-slate-800">
-                  {editingId ? 'Branch' : 'Which of your branches?'}
+                  {editingId ? 'Branch' : canManageAllBranches ? 'Which branches?' : 'Which of your branches?'}
                   {!editingId && (
                     <span
                       className="ml-2 text-xs font-medium text-slate-500"
@@ -399,7 +405,7 @@ export function NetworkContent({ username }) {
                               setBranchSearch(e.target.value)
                               setVisibleCount(BRANCH_PAGE_SIZE)
                             }}
-                            placeholder="Search your branches"
+                            placeholder={canManageAllBranches ? 'Search branches' : 'Search your branches'}
                             className={`${fieldClass} min-h-10 border-slate-200 bg-slate-50 py-1.5 pr-9`} 
                           />
                           {branchSearch && (

@@ -129,9 +129,19 @@ export function OurBranchContent() {
                   <Badge>Location: {valueOrFallback(branch.branchLocation)}</Badge>
                 </div>
               </div>
-              <div className="rounded-xl bg-white/10 px-5 py-3 text-center ring-1 ring-white/20">
-                <p className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-white/70">Working computers</p>
-                <p className="mt-1 text-2xl font-bold">{valueOrFallback(branch.workingComputers)}</p>
+              <div className="flex flex-wrap gap-3">
+                <div className="rounded-xl bg-white/10 px-5 py-3 text-center ring-1 ring-white/20">
+                  <p className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-white/70">All computers</p>
+                  <p className="mt-1 text-2xl font-bold">{branch.workingComputers ?? 'Not provided'}</p>
+                </div>
+                <div className="rounded-xl bg-white/10 px-5 py-3 text-center ring-1 ring-white/20">
+                  <p className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-white/70">Working computers</p>
+                  <p className="mt-1 text-2xl font-bold">{branch.activeComputers ?? 0}</p>
+                </div>
+                <div className="rounded-xl bg-white/10 px-5 py-3 text-center ring-1 ring-white/20">
+                  <p className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-white/70">ATM machines</p>
+                  <p className="mt-1 text-2xl font-bold">{branch.atmMachines === '' ? 'Not provided' : branch.atmMachines}</p>
+                </div>
               </div>
             </div>
           </section>
