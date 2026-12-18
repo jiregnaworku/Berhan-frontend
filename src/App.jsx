@@ -4,6 +4,7 @@ import AmbassadorDashboard from './modules/ambassador/AmbassadorDashboard.jsx'
 import BranchManagerDashboard from './modules/branch-manager/BranchManagerDashboard.jsx'
 import ServiceDeskManagerDashboard from './modules/service-desk-manager/ServiceDeskManagerDashboard.jsx'
 import SectionHeadDashboard from './modules/section-head/SectionHeadDashboard.jsx'
+import SystemAdminDashboard from './modules/system-admin/SystemAdminDashboard.jsx'
 import LoginPage from './pages/login page.jsx'
 import ForcePasswordChangePage from './pages/ForcePasswordChangePage.jsx'
 
@@ -35,6 +36,10 @@ function App() {
 
   if (role.id === 'section-head') {
     return <SectionHeadDashboard username={user.username} />
+  }
+
+  if (role.id === 'system-admin') {
+    return <SystemAdminDashboard username={user.username} />
   }
 
   return <BranchManagerDashboard username={user.username} />

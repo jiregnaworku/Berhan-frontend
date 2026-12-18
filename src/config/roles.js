@@ -52,6 +52,15 @@ export const roles = {
     stats: [],
     activities: [],
   },
+  'system-admin': {
+    id: 'system-admin',
+    label: 'System Administrator',
+    description: 'Review security events and system activity.',
+    route: '/dashboard/system-admin',
+    greeting: 'Security audit log',
+    stats: [],
+    activities: [],
+  },
   'branch-manager': {
     id: 'branch-manager',
     label: 'Branch Manager',
